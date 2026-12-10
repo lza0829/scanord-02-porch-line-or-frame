@@ -186,6 +186,41 @@ button:disabled {
   color: var(--bad);
 }
 
+.chip.side {
+  background: #e7efe9;
+  color: var(--accent);
+  margin-left: 0.35rem;
+}
+
+.side-console {
+  margin-top: 1rem;
+}
+
+.side-title {
+  align-self: center;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.side-switch {
+  display: inline-flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.side-switch button.on {
+  background: var(--accent-2);
+  border-color: var(--accent-2);
+}
+
+.side-hint {
+  margin: 0.7rem 0 0;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: #6a7380;
+}
+
 .err {
   color: var(--bad);
 }

@@ -41,6 +41,11 @@ function Panel({ title, data, err, busy, onRefresh, extra }) {
       {err && <p className="err">{err}</p>}
       {data?.ok === true && <span className="chip ok">本项过关</span>}
       {data?.ok === false && <span className="chip bad">本项未过</span>}
+      {data?.adopt_side_label && (
+        <span className="chip side" title="双肩采纳侧（听边）：肩宽页/窗格/校尺/总页同认">
+          采纳侧 {data.adopt_side} · {data.adopt_side_label}
+        </span>
+      )}
       <h2>{data?.title || title}</h2>
       <p className="summary">{data?.summary || (busy ? "读取中…" : "暂无数据")}</p>
       {!!data?.lines?.length && (
@@ -117,6 +122,137 @@ function Page({ title, path, method = "GET", runLabel }) {
   );
 }
 
+// 双肩采纳侧控制台：在「消隐肩宽」页切换 line（听行肩）/ frame（听场肩），
+// 选择持久化到 data/runs/porch_side.state，冷启后各页仍认同一边。
+function SideConsole({ onChanged }) {
+  const [view, setView] = useState(null);
+  const [err, setErr] = useState("");
+  const [pending, setPending] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      setErr("");
+      setView(await api("/api/porch-side"));
+    } catch (e) {
+      setErr(String(e.message || e));
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function choose(side) {
+    setPending(side);
+    setErr("");
+    try {
+      const next = await api("/api/porch-side", {
+        method: "POST",
+        body: JSON.stringify({ side }),
+      });
+      setView(next);
+      await onChanged?.();
+    } catch (e) {
+      setErr(String(e.message || e));
+    } finally {
+      setPending("");
+    }
+  }
+
+  const current = view?.adopt_side;
+  return (
+    <section className="panel side-console">
+      <div className="panel-tools">
+        <span className="side-title">双肩听边采纳（写盘持久化 · 冷启不变）</span>
+        <div className="side-switch" role="group" aria-label="双肩采纳侧">
+          <button
+            type="button"
+            className={current === "line" ? "on" : ""}
+            aria-pressed={current === "line"}
+            disabled={pending !== ""}
+            onClick={() => choose("line")}
+          >
+            跟行向肩 · 听行册
+          </button>
+          <button
+            type="button"
+            className={current === "frame" ? "on" : ""}
+            aria-pressed={current === "frame"}
+            disabled={pending !== ""}
+            onClick={() => choose("frame")}
+          >
+            跟场向肩 · 听场覆盖
+          </button>
+        </div>
+        {view?.ok === true && <span className="chip ok">对调闸过</span>}
+        {view?.ok === false && <span className="chip bad">听边账未过</span>}
+      </div>
+      <h2>采纳侧窗内拍账</h2>
+      <p className="summary">
+        {view?.summary || (pending ? "切换中…" : "读取采纳侧…")}
+      </p>
+      {err && <p className="err">{err}</p>}
+      {!!view?.lines?.length && (
+        <ol className="facts">
+          {view.lines.map((line, i) => (
+            <li key={i}>{line}</li>
+          ))}
+        </ol>
+      )}
+      {view?.table?.headers && (
+        <table>
+          <thead>
+            <tr>
+              {view.table.headers.map((h, i) => (
+                <th key={i}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {(view.table.rows || []).map((row, i) => (
+              <tr key={i}>
+                {row.map((cell, j) => (
+                  <td key={j}>{cell}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <p className="side-hint">
+        同一边同时约束：消隐肩宽页写明的采纳侧、有效窗格横窗拍数、坐标校尺窗内集合，
+        以及通关总页过灭灯；两笔对不齐样本在听边对调后整表对调。
+      </p>
+    </section>
+  );
+}
+
+// 消隐肩宽页：进入即跑肩宽装载，并在下方挂双肩采纳侧控制台。
+function PorchPage() {
+  const porch = useUi("/api/porch", "POST");
+  useEffect(() => {
+    porch.load();
+    // 仅首次挂载自动执行；切换采纳侧后由 SideConsole 回调刷新本页。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <>
+      <Panel
+        title="消隐肩宽"
+        data={porch.data}
+        err={porch.err}
+        busy={porch.busy}
+        extra={
+          <button type="button" disabled={porch.busy} onClick={porch.load}>
+            {porch.busy ? "处理中…" : "重跑肩宽装载"}
+          </button>
+        }
+      />
+      <SideConsole onChanged={porch.load} />
+    </>
+  );
+}
+
 function Shell({ children }) {
   return (
     <div className="frame">
@@ -163,7 +299,7 @@ export default function App() {
         <Route path="/hline" element={<Page title="行距刻度" path="/api/hline" method="POST" runLabel="跑行距" />} />
         <Route path="/vline" element={<Page title="场距刻度" path="/api/vline" />} />
         <Route path="/sync" element={<Page title="同步脉宽" path="/api/sync" />} />
-        <Route path="/porch" element={<Page title="消隐肩宽" path="/api/porch" method="POST" runLabel="跑肩宽" />} />
+        <Route path="/porch" element={<PorchPage />} />
         <Route path="/window" element={<Page title="有效窗格" path="/api/window" />} />
         <Route path="/coords" element={<Page title="坐标校尺" path="/api/coords" />} />
         <Route path="/synth" element={<Page title="综合净室" path="/api/synth" method="POST" runLabel="跑综合" />} />

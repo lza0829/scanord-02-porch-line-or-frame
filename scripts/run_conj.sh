@@ -8,6 +8,7 @@ cd "$ROOT"
 sh scripts/run_sim.sh
 sh scripts/run_mid.sh
 sh scripts/run_porch.sh
+sh scripts/run_porch_side.sh
 sh scripts/run_synth.sh
 sh scripts/run_dual.sh
 sh scripts/run_batch.sh
@@ -17,6 +18,7 @@ grep -q "SIM_SUITE_PASS" "$OUT/sim.log"
 grep -q "XY_PASS" "$OUT/xy.log"
 grep -q "MID_PASS" "$OUT/mid.log"
 grep -q "PORCH_PASS" "$OUT/porch.log"
+grep -q "PORCH_SIDE_PASS" "$OUT/porch_side.log"
 grep -q "SYNTH_PASS" "$OUT/synth.log"
 grep -q "DUAL_PASS" "$OUT/dual.log"
 grep -q "BATCH_PASS" "$OUT/batch.log"
